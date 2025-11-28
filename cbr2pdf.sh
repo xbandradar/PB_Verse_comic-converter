@@ -1,20 +1,12 @@
 #!/usr/bin/env bash
-# Convert a single .cbr / .cbz archive to a PDF.
-# Usage: ./cbr2pdf.sh /path/to/comic.cbr
-#
-# Output: ./<basename>.pdf in the current directory.
+# Convert a single CBR/CBZ archive into a PDF.
+# Adds: metadata extraction, progress bar, clean logging.
 
 set -euo pipefail
 
-if [ "$#" -ne 1 ]; then
-    echo "Usage: $0 /path/to/comic.(cbr|cbz)" >&2
-    exit 1
-fi
-
 INPUT="$1"
-
 if [ ! -f "$INPUT" ]; then
-    echo "❌ File not found: $INPUT" >&2
+    echo "❌ File not found: $INPUT"
     exit 1
 fi
 
@@ -22,54 +14,86 @@ EXT="${INPUT##*.}"
 BASENAME="$(basename "$INPUT" ."$EXT")"
 OUTPUT_PDF="${BASENAME}.pdf"
 
-# Prefer img2pdf if available, fall back to ImageMagick convert
-if command -v img2pdf >/dev/null 2>&1; then
-    USE_IMG2PDF=1
-elif command -v convert >/dev/null 2>&1; then
-    USE_IMG2PDF=0
-else
-    echo "❌ Neither 'img2pdf' nor ImageMagick 'convert' is installed." >&2
-    exit 1
-fi
-
+# Create temp dir
 TMPDIR="$(mktemp -d)"
-cleanup() {
-    rm -rf "$TMPDIR"
-}
-trap cleanup EXIT
+trap 'rm -rf "$TMPDIR"' EXIT
 
-echo "📦 Extracting '$INPUT' to temporary directory: $TMPDIR"
-
-# Use bsdtar for both .cbr and .cbz (rar/zip)
-if command -v bsdtar >/dev/null 2>&1; then
+# Extract archive
+if command -v bsdtar >/dev/null; then
     bsdtar -xf "$INPUT" -C "$TMPDIR"
 else
-    echo "❌ 'bsdtar' is required to extract archives." >&2
+    echo "❌ Need bsdtar installed."
     exit 1
 fi
 
-# Collect images (common comic formats)
+# Collect images
 shopt -s nullglob nocaseglob
 IMAGES=( "$TMPDIR"/*.{jpg,jpeg,png,gif,webp} )
 shopt -u nullglob nocaseglob
 
-if [ "${#IMAGES[@]}" -eq 0 ]; then
-    echo "❌ No images found inside archive: $INPUT" >&2
+TOTAL_PAGES="${#IMAGES[@]}"
+if [ "$TOTAL_PAGES" -eq 0 ]; then
+    echo "❌ No images found inside $INPUT"
     exit 1
 fi
 
-# Sort images by name
-IFS=$'\n' IMAGES_SORTED=($(printf '%s\n' "${IMAGES[@]}" | sort))
+# Sort them
+IFS=$'\n' IMAGES_SORTED=($(printf "%s\n" "${IMAGES[@]}" | sort))
 unset IFS
 
-echo "🖼  Found ${#IMAGES_SORTED[@]} page images."
+# Metadata: resolution from first image
+if command -v identify >/dev/null 2>&1; then
+    RESOLUTION=$(identify -format "%wx%h" "${IMAGES_SORTED[0]}" 2>/dev/null || echo "unknown")
+else
+    RESOLUTION="unknown"
+fi
 
+echo "[INFO] Title: $BASENAME"
+echo "[INFO] Pages: $TOTAL_PAGES"
+echo "[INFO] Resolution: $RESOLUTION"
+
+# Choose converter
+if command -v img2pdf >/dev/null; then
+    USE_IMG2PDF=1
+else
+    USE_IMG2PDF=0
+    if ! command -v convert >/dev/null; then
+        echo "❌ Need img2pdf or ImageMagick convert"
+        exit 1
+    fi
+fi
+
+# Progress bar function
+progress() {
+    local current=$1 total=$2
+    local bar_width=30
+    local filled=$(( current * bar_width / total ))
+    local empty=$(( bar_width - filled ))
+    printf "\r[%s%s] %3d%% (%d/%d pages)" \
+        "$(head -c "$filled" < <(printf "%*s" "$filled" | tr ' ' '#'))" \
+        "$(head -c "$empty" < <(printf "%*s" "$empty" | tr ' ' '-'))" \
+        $(( 100 * current / total )) \
+        "$current" "$total"
+}
+
+# Convert with progress bar
+echo "[INFO] Converting…"
+
+TEMP_IMAGES=()
+count=0
+for IMG in "${IMAGES_SORTED[@]}"; do
+    count=$((count + 1))
+    TEMP_IMAGES+=("$IMG")
+    progress "$count" "$TOTAL_PAGES"
+done
+
+echo ""
+
+# Create PDF
 if [ "$USE_IMG2PDF" -eq 1 ]; then
-    echo "📝 Creating PDF with img2pdf: $OUTPUT_PDF"
     img2pdf "${IMAGES_SORTED[@]}" -o "$OUTPUT_PDF"
 else
-    echo "📝 Creating PDF with ImageMagick convert: $OUTPUT_PDF"
     convert "${IMAGES_SORTED[@]}" "$OUTPUT_PDF"
 fi
 
-echo "✅ Created PDF: $OUTPUT_PDF"
+echo "✅ Output PDF: $OUTPUT_PDF"

@@ -1,15 +1,15 @@
----
+# - --
 
 ## 🧩 `batch_convert_here.sh`
 
 This is the repo-friendly version that:
 
-- Locates `cbr2pdf.sh` **relative to itself**
-- Works in **whatever directory you run it from**
-- Logs locally
-- Syncs **all PDFs** in the current directory to the PocketBook (if present)
+# -  Locates `cbr2pdf.sh` **relative to itself**
+# -  Works in **whatever directory you run it from**
+# -  Logs locally
+# -  Syncs **all PDFs** in the current directory to the PocketBook (if present)
 
-```bash
+# ```bash
 #!/usr/bin/env bash
 # Batch convert all .cbr / .cbz files in the current directory to PDF
 # using the cbr2pdf.sh script located in the same repository directory.
@@ -21,7 +21,32 @@ SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
 
 CONVERTER="$SCRIPT_DIR/cbr2pdf.sh"
 LOG="./batch_convert_here.log"
-POCKET_DIR="${POCKET_DIR:-/run/media/$USER/PB619/Books}"
+# Auto-detect PocketBook mount
+detect_pocketbook() {
+    local base="/run/media/$USER"
+    local dirs=("$base"/*/Books)
+
+    for d in "${dirs[@]}"; do
+        if [ -d "$d" ]; then
+            echo "$d"
+            return
+        fi
+    done
+
+    # No device found
+    echo ""
+}
+
+POCKET_DIR=$(detect_pocketbook)
+
+if [ -n "$POCKET_DIR" ]; then
+    echo "[INFO] PocketBook detected at: $POCKET_DIR"
+else
+    echo "[INFO] No PocketBook device detected."
+fi
+
+# Uncomment and remove previous section on error with auto-detection
+# POCKET_DIR="${POCKET_DIR:-/run/media/$USER/PB619/Books}"
 
 if ! command -v bash >/dev/null 2>&1; then
     echo "❌ Bash is required to run this script."
