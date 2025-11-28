@@ -1,32 +1,47 @@
-# Comic Batch Converter
+# 📚 PB Verse Comic Converter  
+### CBR/CBZ → PDF batch converter for Linux + PocketBook e-readers
 
-Simple shell scripts to batch-convert `.cbr` / `.cbz` comic archives to `.pdf`
-and (optionally) sync them to a PocketBook e-reader.
+A simple, lightweight Bash tool that batch-converts `.cbr` and `.cbz` comic archives into single PDFs — and automatically copies them to a PocketBook e-reader if one is connected.
 
-## Features
+Originally written because comic readers like Foliate / Librebook on Fedora couldn’t convert comics for a **PocketBook Verse Light Color**. I wanted to test color comics on the new 6" color screen *right away*, and nothing converted the files fast enough.
 
-- Convert all `.cbr` / `.cbz` files in the **current directory**
-- Uses a pluggable `cbr2pdf.sh` converter script
-- Writes a log file to `batch_convert_here.log`
-- Optionally syncs all PDFs in the current directory to a PocketBook device
+So this script was born.
 
-> These scripts are designed for Linux and Bash.
+---
 
-## Requirements
+## ✨ Features
 
-- Bash
-- `bsdtar` (or GNU `tar` with rar/zip support)
-- One of:
-  - [`img2pdf`](https://pypi.org/project/img2pdf/), or
-  - ImageMagick `convert` (as a fallback)
+- Convert all `.cbr` and `.cbz` files **in the current directory**
+- Output clean **single-PDF files**
+- No Calibre, no GUI, no Python environment required
+- **Auto-detects PocketBook mount point** by scanning `/run/media/$USER/*/Books`
+- Optional manual override via the `POCKET_DIR` environment variable
+- Skips files that are already converted
+- Writes a log to `batch_convert_here.log`
+- **Per-conversion metadata:**
+  - Title
+  - Page count
+  - First-page resolution (if ImageMagick is available)
+- **Simple progress bar** for each conversion
+- Works on RISC-V, ARM, and x86 Linux
 
-You can adjust `cbr2pdf.sh` to use whatever tools you prefer.
+---
 
-## Installation
+## 🧩 Why this exists
 
-Clone this repository:
+- PocketBook devices read PDFs well but do not natively support `.cbr`/`.cbz`
+- Desktop readers on Linux often **read** but do not **convert** comics
+- Many solutions assume Calibre or heavy GUI tools
+
+If you just want a fast CLI way to **convert a directory of comics and throw them on a PocketBook** (especially the color models), this tool does that with minimal dependencies.
+
+---
+
+## 🚀 Installation
+
+Clone the repo:
 
 ```bash
-git clone https://github.com/<your-username>/comic-batch-converter.git
-cd comic-batch-converter
+git clone https://github.com/xbandradar/PB_Verse_comic-converter.git
+cd PB_Verse_comic-converter
 chmod +x batch_convert_here.sh cbr2pdf.sh
